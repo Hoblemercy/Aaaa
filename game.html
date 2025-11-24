@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Truth or Dare — Multiplayer</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #0a021f; --gradient: linear-gradient(135deg, #07041a, #12082e); --accent: #ff6fd8; --accent2: #ffd86f; --glow: 0 0 30px rgba(255,111,216,0.6); --radius: 24px; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body, html { height:100%; font-family:'Poppins',sans-serif; background:var(--gradient); color:#fff; }
+    .container { max-width:1200px; margin:30px auto; padding:0 20px; }
+
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; flex-wrap:wrap; gap:16px; }
+    .brand h1 { font-size:2.4rem; font-weight:800; background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+
+    .user-area { display:flex; align-items:center; gap:14px; background:rgba(255,255,255,0.06); padding:10px 18px; border-radius:50px; border:3px solid var(--accent); box-shadow:var(--glow); }
+    .you-badge { background:var(--accent); color:#000; font-weight:800; font-size:0.8rem; padding:6px 14px; border-radius:50px; }
+    .avatar { width:56px; height:56px; border-radius:50%; border:4px solid var(--accent); object-fit:cover; box-shadow:var(--glow); }
+
+    .card { background:rgba(255,255,255,0.04); border-radius:var(--radius); padding:32px; margin-bottom:24px; backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.08); box-shadow:var(--glow), 0 20px 40px rgba(0,0,0,0.5); }
+    .btn { padding:16px 32px; border:none; border-radius:50px; font-weight:700; font-size:1.1rem; cursor:pointer; transition:0.3s; box-shadow:0 8px 30px rgba(0,0,0,0.4); }
+    .btn-primary { background:var(--accent); color:#000; }
+    .btn-secondary { background:var(--accent2); color:#000; }
+    .btn:hover { transform:translateY(-4px); filter:brightness(1.15); }
+
+    .invite-code { font-family:'Courier New',monospace; background:#000; color:#00ff9d; padding:16px 40px; border-radius:16px; letter-spacing:12px; font-size:2.2rem; font-weight:800; text-align:center; margin:20px 0; box-shadow:0 0 40px rgba(0,255,157,0.4); }
+
+    .player-item { display:flex; align-items:center; gap:14px; padding:12px; background:rgba(255,255,255,0.04); border-radius:16px; }
+    .player-item img { width:48px; height:48px; border-radius:50%; border:3px solid var(--accent); }
+
+    .tour-modal { position:fixed; inset:0; background:rgba(0,0,0,0.9); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; z-index:1000; opacity:0; pointer-events:none; transition:0.4s; }
+    .tour-modal.show { opacity:1; pointer-events:all; }
+    .tour-content { background:linear-gradient(135deg,#1a0033,#2d004d,#000); padding:40px; border-radius:var(--radius); max-width:600px; text-align:center; border:2px solid rgba(255,20,120,0.4); box-shadow:0 0 100px rgba(255,20,120,0.3); }
+    .tour-step { display:none; }
+    .tour-step.active { display:block; animation:fadeIn 0.6s; }
+    @keyframes fadeIn { from { opacity:0; transform:scale(0.9); } to { opacity:1; transform:scale(1); } }
+    .spinner { font-size:3rem; color:var(--accent); animation:spin 1s linear infinite; }
+    @keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+
+    #toastContainer { position:fixed; top:20px; right:20px; z-index:9999; display:flex; flex-direction:column; gap:10px; }
+    .toast { background:var(--accent); color:#000; padding:14px 28px; border-radius:50px; font-weight:700; box-shadow:0 10px 30px rgba(0,0,0,0.5); animation:slideIn 0.4s; }
+    @keyframes slideIn { from { transform:translateX(100%); opacity:0; } to { transform:none; opacity:1; } }
+
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="brand">
+      <h1>Truth or Dare — Multiplayer</h1>
+      <p>Live with friends • Host or join instantly</p>
+    </div>
+    <div class="user-area">
+      <div class="you-badge">You</div>
+      <img id="profilePic" src="" alt="Avatar" class="avatar" />
+      <div class="username" id="usernameDisplay">Guest</div>
+    </div>
+  </header>
+
+  <!-- LOBBY -->
+  <div class="card" id="lobbyCard">
+    <h2 style="text-align:center; font-size:2rem; margin-bottom:20px;">Create or Join a Game</h2>
+    <div style="display:flex; gap:16px; justify-content:center; flex-wrap:wrap;">
+      <button id="createBtn" class="btn btn-primary">Create Game</button>
+      <button id="joinBtn" class="btn btn-secondary">Join with Code</button>
+    </div>
+    <div id="joinForm" class="hidden" style="margin-top:30px; text-align:center;">
+      <input type="text" id="codeInput" maxlength="6" placeholder="ABC123" style="padding:16px; width:300px; border-radius:50px; border:0; background:rgba(255,255,255,0.1); color:#fff; text-align:center; font-size:1.4rem; letter-spacing:8px;" />
+      <button id="submitCode" class="btn btn-primary" style="margin-left:12px;">Join</button>
+    </div>
+  </div>
+
+  <!-- LOBBY VIEW (code + player list + Start Tour button for host) -->
+  <div id="lobbyView" class="card hidden">
+    <div style="text-align:center;">
+      <h2>Your Lobby is Ready!</h2>
+      <p style="margin:20px 0;">Share this code:</p>
+      <div class="invite-code" id="lobbyCode">------</div>
+      <button id="copyBtn" class="btn btn-secondary">Copy Code</button>
+    </div>
+
+    <div style="margin-top:30px;">
+      <h2>Players (<span id="playerCount">1</span>)</h2>
+      <div id="playerList" style="margin:20px 0; display:grid; gap:12px;"></div>
+      
+      <!-- HOST ONLY: Start Tour Button -->
+      <button id="hostStartTourBtn" class="btn btn-primary hidden" style="width:100%; margin-top:20px; padding:18px; font-size:1.3rem;">
+        Start Tour for Everyone
+      </button>
+    </div>
+  </div>
+
+  <!-- TOUR MODAL -->
+  <div id="tourModal" class="tour-modal">
+    <div class="tour-content">
+      <div id="step1" class="tour-step active">
+        <h2>Welcome to Truth or Dare!</h2>
+        <p style="font-size:1.3rem; margin:20px 0;">Get ready for chaos, laughs, and epic moments</p>
+        <div style="display:flex; gap:16px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn btn-secondary skip-btn">Skip Tour</button>
+          <button class="btn btn-primary" id="next1">Next</button>
+        </div>
+      </div>
+
+      <div id="step2" class="tour-step">
+        <h2>Rules are Simple</h2>
+        <ul style="text-align:left; font-size:1.1rem; margin:20px auto; max-width:400px; line-height:2;">
+          <li>No backing out!</li>
+          <li>Be honest on Truth</li>
+          <li>Complete every Dare</li>
+          <li>Have FUN!</li>
+        </ul>
+        <div style="display:flex; gap:16px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn btn-secondary skip-btn">Skip Tour</button>
+          <button class="btn btn-primary" id="next2">Next</button>
+        </div>
+      </div>
+
+      <div id="stepFinal" class="tour-step">
+        <h2>Ready to Play?</h2>
+        <p>Click Enter when you're ready!</p>
+        <button class="btn btn-primary" id="enterGameBtn" style="padding:20px 50px; font-size:1.4rem;">Enter Game</button>
+      </div>
+
+      <div id="loadingStep" class="tour-step">
+        <i class="fas fa-spinner spinner"></i>
+        <h2 style="margin-top:20px;">Waiting for other players…</h2>
+        <p>All players must click "Enter Game"</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+  const supabase = createClient('https://xfxncdyyleyzteepdyuc.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmeG5jZHl5bGV5enRlZXBkeXVjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMyNTM1ODcsImV4cCI6MjA3ODgyOTU4N30.iaG_k6VkhPl294jhRE6RCcbfvlPQpWVf0wcrod_6MmA');
+
+  const $ = id => document.getElementById(id);
+  let myId = null, myName = "Guest", gameId = null, gameCode = null, isHost = false, channel = null;
+
+  function toast(msg) {
+    const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+    $('toastContainer').appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  async function loadProfile() {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      myId = user.id;
+      const { data } = await supabase.from('profiles').select('username').eq('id', user.id).maybeSingle();
+      myName = data?.username || user.email.split('@')[0] || "User";
+    } else {
+      myId = crypto.randomUUID();
+      myName = "Guest" + Math.floor(Math.random()*9999);
+    }
+    $('usernameDisplay').textContent = myName;
+    $('profilePic').src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${myName}`;
+  }
+
+  function updatePlayers() {
+    if (!gameId) return;
+    supabase.from('game_players').select('player_id, player_name').eq('game_id', gameId).then(({ data }) => {
+      const players = data || [];
+      $('playerCount').textContent = players.length;
+      $('playerList').innerHTML = players.map(p => `
+        <div class="player-item">
+          <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${p.player_name}" />
+          <div><strong>${p.player_name}</strong>${p.player_id === myId ? ' (You)' : ''}${isHost && p.player_id === myId ? ' (Host)' : ''}</div>
+        </div>
+      `).join('');
+
+      // Show "Start Tour" button only for host when 2+ players
+      if (isHost && players.length >= 2) {
+        $('hostStartTourBtn').classList.remove('hidden');
+      }
+    });
+  }
+
+  function listen() {
+    if (channel) supabase.removeChannel(channel);
+    channel = supabase.channel(`game-${gameId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players' }, updatePlayers)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${gameId}` }, p => {
+        if (p.new.status === 'started') location.href = `/game-view.html?code=${gameCode}`;
+      })
+      .subscribe();
+    updatePlayers();
+  }
+
+  function showTourForEveryone() {
+    document.querySelectorAll('.tour-step').forEach(s => s.classList.remove('active'));
+    $('step1').classList.add('active');
+    $('tourModal').classList.add('show');
+  }
+
+  function skipToEnter() {
+    document.querySelectorAll('.tour-step').forEach(s => s.classList.remove('active'));
+    $('stepFinal').classList.add('active');
+  }
+
+  // Tour navigation
+  $('next1').onclick = () => { $('.tour-step.active')?.classList.remove('active'); $('step2').classList.add('active'); };
+  $('next2').onclick = () => { $('.tour-step.active')?.classList.remove('active'); $('stepFinal').classList.add('active'); };
+
+  // Skip buttons → go straight to Enter Game
+  document.querySelectorAll('.skip-btn').forEach(btn => {
+    btn.onclick = skipToEnter;
+  });
+
+  $('enterGameBtn').onclick = async () => {
+    await supabase.from('game_players').update({ ready: true }).eq('game_id', gameId).eq('player_id', myId);
+    $('.tour-step.active')?.classList.remove('active');
+    $('loadingStep').classList.add('active');
+
+    const check = setInterval(async () => {
+      const { data } = await supabase.from('game_players').select('ready').eq('game_id', gameId);
+      if (data && data.every(p => p.ready)) {
+        clearInterval(check);
+        if (isHost) await supabase.from('games').update({ status: 'started' }).eq('id', gameId);
+      }
+    }, 1000);
+  };
+
+  // HOST: Start Tour for everyone
+  $('hostStartTourBtn').onclick = async () => {
+    await supabase.from('games').update({ status: 'tour_started' }).eq('id', gameId);
+    showTourForEveryone();
+    $('hostStartTourBtn').classList.add('hidden');
+  };
+
+  // CREATE GAME
+  $('createBtn').onclick = async () => {
+    await loadProfile();
+    gameCode = Math.random().toString(36).substring(2,8).toUpperCase();
+    const { data: game } = await supabase.from('games').insert({ code: gameCode, host_id: myId, status: 'waiting' }).select().single();
+    gameId = game.id; isHost = true;
+    await supabase.from('game_players').insert({ game_id: gameId, player_id: myId, player_name: myName, ready: false });
+    $('lobbyCard').classList.add('hidden');
+    $('lobbyView').classList.remove('hidden');
+    $('lobbyCode').textContent = gameCode;
+    listen();
+    toast("Lobby created! Waiting for players…");
+  };
+
+  // JOIN GAME
+  $('joinBtn').onclick = () => $('joinForm').classList.remove('hidden');
+  $('submitCode').onclick = async () => {
+    await loadProfile();
+    const code = $('codeInput').value.trim().toUpperCase();
+    if (code.length !== 6) return toast("Invalid code");
+    const { data: game } = await supabase.from('games').select('id, host_id, status').eq('code', code).single();
+    if (!game || !['waiting','tour_started'].includes(game.status)) return toast("Game not found or already in progress");
+    gameId = game.id; gameCode = code; isHost = (game.host_id === myId);
+    await supabase.from('game_players').upsert({ game_id: gameId, player_id: myId, player_name: myName, ready: false });
+    $('lobbyCard').classList.add('hidden');
+    $('lobbyView').classList.remove('hidden');
+    $('lobbyCode').textContent = gameCode;
+    listen();
+    toast("Joined lobby!");
+
+    // If tour already started, show it immediately
+    if (game.status === 'tour_started') {
+      setTimeout(showTourForEveryone, 800);
+    }
+  };
+
+  $('copyBtn').onclick = () => { navigator.clipboard.writeText(gameCode); toast("Copied!"); };
+
+  // Auto-join
+  const urlCode = new URLSearchParams(location.search).get('code');
+  if (urlCode && urlCode.length === 6) {
+    $('codeInput').value = urlCode.toUpperCase();
+    setTimeout(() => $('submitCode').click(), 600);
+  }
+
+  loadProfile();
+</script>
+</body>
+</html>
